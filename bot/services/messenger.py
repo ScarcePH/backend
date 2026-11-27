@@ -48,7 +48,7 @@ def send_carousel(sender_id, products=None, is_my_order=False, quick_replies=Non
                 subtitle_parts.append(shipment["status"])
 
             carousel = {
-                "title": f"{ str(order.get('status', '')).upper()} ORDER",
+                "title": f"ORDER {str(order.get('status', '').replace('_', ' ')).upper()}",
                 "subtitle": " | ".join([part for part in subtitle_parts if part]),
                 "image_url": coursel_image(inventory.get("image", "")),
             }

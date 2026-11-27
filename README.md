@@ -190,6 +190,8 @@ Customer selects variation
 
 Cancel and Start over invalidate the persisted checkout, including while the conversation is in human handover. Proof-submitted or expired sessions cannot silently create orders.
 
+In the admin order manager, confirmed orders can be moved to **To ship**, then **Shipped**, and finally **Completed**; direct completion remains available for existing workflows. Orders in fulfillment can still be cancelled/returned. Staff can edit an order's received payment separately from its status, using the admin-only `POST /api/orders/update-payment` endpoint with a non-negative amount to two decimal places.
+
 ## Purchase cost records
 
 Customer-facing prices remain on inventory variations (`price`). Record supplier costs separately with the admin-only `POST /api/purchases` endpoint; these records do not change the price shown to customers or charged at checkout. Each purchase can contain multiple variation lines, shipping/other fees are allocated across those lines by their item cost, and `order_id` can be supplied to associate a preorder purchase with its customer order. Purchases without an `order_id` can be used for general restocks.

@@ -19,14 +19,16 @@ class Payment(db.Model):
  
 
     def to_dict(self):
+        received_amount = self.received_amount or 0
+        total_amount = self.total_amount or 0
         return {
             "id": self.id,
-            "received_amount": self.received_amount,
-            "total_amount": self.total_amount,
+            "received_amount": float(received_amount),
+            "total_amount": float(total_amount),
             "payment_ss": self.payment_ss,
             "payment_method": self.payment_method,
             "order_id": self.order_id,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
-            "to_settle": self.total_amount - self.received_amount,
+            "to_settle": float(total_amount - received_amount),
         }

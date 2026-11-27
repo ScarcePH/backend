@@ -1,8 +1,15 @@
 from flask import Blueprint, request, jsonify
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 from db.database import db
 from db.models import Shipment, Order
-from db.repository.order import save_order, get_order, get_order_by_status, update_order
+from db.repository.order import (
+    save_order,
+    get_order,
+    get_order_by_status,
+    update_order,
+    update_received_payment,
+)
 from middleware.auth_required import auth_required
 from db.repository.checkout import start_checkout, approve_checkout_session
 from task.email import enqueue_email
@@ -76,7 +83,7 @@ def get_order_status():
 @orders_bp.route("orders/update-status", methods=["POST"])
 @auth_required(allowed_roles=["super_admin"])
 def update():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     status = data.get("status")
     order_id = data.get("order_id")
     received_payment = data.get("received_payment")
@@ -87,6 +94,45 @@ def update():
     
     order = update_order(order_id, status, received_payment, cancel_reason, release)
     return order
+
+
+@orders_bp.route("orders/update-payment", methods=["POST"])
+@auth_required(allowed_roles=["super_admin"])
+def update_payment():
+    data = request.get_json(silent=True) or {}
+    order_id = data.get("order_id")
+    received_amount = data.get("received_amount")
+    if not order_id or received_amount is None:
+        return jsonify({"message": "order_id & received_amount are required"}), 422
+
+    try:
+        if isinstance(order_id, bool):
+            raise ValueError
+        numeric_order_id = Decimal(str(order_id))
+        if (
+            not numeric_order_id.is_finite()
+            or numeric_order_id != numeric_order_id.to_integral_value()
+            or numeric_order_id <= 0
+        ):
+            raise ValueError
+        order_id = int(numeric_order_id)
+        amount = Decimal(str(received_amount))
+        if not amount.is_finite() or amount < 0:
+            raise ValueError
+        rounded_amount = amount.quantize(Decimal("0.01"))
+        if amount != rounded_amount or rounded_amount > Decimal("99999999.99"):
+            raise ValueError
+    except (InvalidOperation, TypeError, ValueError):
+        return jsonify({
+            "message": "order_id must be positive and received_amount must be a non-negative amount with at most two decimal places"
+        }), 422
+
+    payment = update_received_payment(order_id, rounded_amount)
+    return jsonify({
+        "message": "Received payment updated",
+        "payment": payment.to_dict(),
+    }), 200
+
 
 @orders_bp.route("orders/add-shipment", methods=["POST"])
 @auth_required(allowed_roles=["super_admin"])
