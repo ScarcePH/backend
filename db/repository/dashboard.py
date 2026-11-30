@@ -38,7 +38,7 @@ def dashboard_summary():
     start_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     start_last_month = (start_month - timedelta(days=1)).replace(day=1)
 
-    VALID_STATUS = ["confirmed", "completed"]
+    VALID_STATUS = ["confirmed", "to_ship", "shipped", "completed"]
 
  
     pending_orders = (
@@ -385,7 +385,7 @@ def income_statement(start_date, end_date):
         .join(InventoryVariation, OrderItem.variation_id == InventoryVariation.id)
         .join(Inventory, InventoryVariation.inventory_id == Inventory.id)
         .filter(
-            Order.status.in_(["completed", "confirmed"]),
+            Order.status.in_(["completed", "confirmed", "to_ship", "shipped"]),
             Payment.created_at >= start_date,
             Payment.created_at < end_date,
         )

@@ -36,7 +36,7 @@ def fifo_inventory_accounting():
 
     order_items = (
         OrderItem.query.join(Order)
-        .filter(Order.status.in_(("confirmed", "completed")))
+        .filter(Order.status.in_(("confirmed", "to_ship", "shipped", "completed")))
         .order_by(Order.created_at, Order.id, OrderItem.id)
         .all()
     )

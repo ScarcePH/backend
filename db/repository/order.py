@@ -85,24 +85,32 @@ def get_order_by_status(status, date_from=None, date_to=None):
 def update_order(order_id, status, received_payment, cancel_reason, release):
     order = Order.query.get_or_404(order_id)
     payment = Payment.query.filter_by(order_id=order.id).first()
-    order_data = Order.to_dict(order)
-    if not payment:
-        payment = Payment(
-            order_id=order.id,
-            received_amount=received_payment,
-            total_amount=order.total_price
-        )
-        db.session.add(payment)
-    else:
-        payment.received_amount = received_payment
+    if received_payment is not None:
+        if not payment:
+            payment = Payment(
+                order_id=order.id,
+                received_amount=received_payment,
+                total_amount=order.total_price
+            )
+            db.session.add(payment)
+        else:
+            payment.received_amount = received_payment
     
     item = InventoryVariation.query.get_or_404(order.items[0].variation_id)
     if(status=='confirmed'):
         item.status = "sold"
     if(status=='cancelled' and release):
         item.status = release
-    if(status=='completed' and payment):
-        payment.received_amount = payment.total_amount
+    if status == 'completed':
+        if not payment:
+            payment = Payment(
+                order_id=order.id,
+                received_amount=order.total_price,
+                total_amount=order.total_price,
+            )
+            db.session.add(payment)
+        else:
+            payment.received_amount = payment.total_amount
 
     order.status = status
     db.session.commit()
@@ -117,7 +125,8 @@ def update_order(order_id, status, received_payment, cancel_reason, release):
     result = [Order.to_dict(order) for order in notif_user]
     sender_id = result[0]['customer']['sender_id']
     send_carousel(sender_id, result, is_my_order=True)
-    reply(sender_id, f"Your order is {status}. \n {cancel_reason}")
+    order_msg = f"Your order is scheduled for shipping." if status == 'to_ship' else f"Your order is on its way." if status == 'shipped' else status
+    reply(sender_id, f"{order_msg}. \n {cancel_reason}")
 
     return jsonify({
         "message": "Order updated",
@@ -126,6 +135,23 @@ def update_order(order_id, status, received_payment, cancel_reason, release):
         "payment": payment.received_amount if payment else None
     })
  
+
+def update_received_payment(order_id, received_amount):
+    order = Order.query.get_or_404(order_id)
+    payment = Payment.query.filter_by(order_id=order.id).first()
+    if not payment:
+        payment = Payment(
+            order_id=order.id,
+            received_amount=received_amount,
+            total_amount=order.total_price,
+        )
+        db.session.add(payment)
+    else:
+        payment.received_amount = received_amount
+        payment.total_amount = order.total_price
+
+    db.session.commit()
+    return payment
 
 
     
