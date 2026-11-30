@@ -31,11 +31,35 @@ def get_all_customer():
 def get_messenger_customer():
     APP_SENDER_ID = os.environ.get("APP_SENDER_ID")
     PAGE_ACCESS_TOKEN = os.environ.get("PAGE_ACCESS_TOKEN")
-    url = "https://graph.facebook.com/v18.0/"+APP_SENDER_ID+"/conversations?fields=participants{id}&access_token="+PAGE_ACCESS_TOKEN
-    response = requests.get(url)
+    url = "https://graph.facebook.com/v18.0/"+APP_SENDER_ID+"/conversations"
+    params = {
+        "fields": "participants{id,name}",
+        "access_token": PAGE_ACCESS_TOKEN,
+        "limit": min(max(request.args.get("limit", default=20, type=int), 1), 100),
+    }
+    after = request.args.get("after")
+    if after:
+        params["after"] = after
+
+    response = requests.get(url, params=params)
     if response.status_code == 200:
         data = response.json()
-        customer_data = [conversation["participants"]["data"][0] for conversation in data.get("data", [])]
-        return customer_data
+        customer_data = []
+        for conversation in data.get("data", []):
+            participants = conversation.get("participants") or {}
+            participant_data = participants.get("data") or []
+            customer = next(
+                (participant for participant in participant_data if participant.get("id")),
+                None,
+            )
+            if customer:
+                customer_data.append(customer)
+
+        paging = data.get("paging", {})
+        return jsonify({
+            "customers": customer_data,
+            "next_cursor": paging.get("cursors", {}).get("after")
+            if paging.get("next") else None,
+        })
 
     return jsonify({"status":"error","message":"Failed to fetch messenger customers"}), response.status_code
