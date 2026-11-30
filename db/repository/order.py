@@ -126,7 +126,7 @@ def update_order(order_id, status, received_payment, cancel_reason, release):
     sender_id = result[0]['customer']['sender_id']
     send_carousel(sender_id, result, is_my_order=True)
     order_msg = f"Your order is scheduled for shipping." if status == 'to_ship' else f"Your order is on its way." if status == 'shipped' else status
-    reply(sender_id, f"{order_msg}. \n {cancel_reason}")
+    reply(sender_id, f"Order {order_msg}. \n {cancel_reason}")
 
     return jsonify({
         "message": "Order updated",
