@@ -19,7 +19,12 @@ from db.models import (
     Payment,
 )
 from db.repository.dashboard import income_statement, purchase_statement
-from db.repository.purchase import create_purchase, fifo_costs_by_order_item
+from db.repository.purchase import (
+    create_purchase,
+    delete_purchase,
+    fifo_costs_by_order_item,
+    update_purchase,
+)
 
 
 class PurchaseRecordTestCase(unittest.TestCase):
@@ -132,6 +137,52 @@ class PurchaseRecordTestCase(unittest.TestCase):
                     "unit_cost": "-1.00",
                 }],
             })
+
+    def test_purchase_can_be_updated(self):
+        purchase = create_purchase({
+            "supplier": "Old Supplier",
+            "purchase_date": "2026-11-07",
+            "shipping_fees": "10.00",
+            "items": [{
+                "variation_id": self.variation.id,
+                "quantity": 1,
+                "unit_cost": "100.00",
+            }],
+        })
+
+        updated = update_purchase(purchase.id, {
+            "supplier": "New Supplier",
+            "purchase_date": "2026-11-08",
+            "shipping_fees": "20.00",
+            "other_fees": "5.00",
+            "notes": "Updated",
+            "items": [{
+                "variation_id": self.other_variation.id,
+                "quantity": 3,
+                "unit_cost": "200.00",
+            }],
+        })
+
+        result = updated.to_dict()
+        self.assertEqual("New Supplier", result["supplier"])
+        self.assertEqual("2026-11-08", result["purchase_date"])
+        self.assertEqual(625.0, result["total_cost"])
+        self.assertEqual(1, len(result["items"]))
+        self.assertEqual(self.other_variation.id, result["items"][0]["variation_id"])
+        self.assertEqual(3, result["items"][0]["quantity"])
+
+    def test_purchase_can_be_deleted(self):
+        purchase = create_purchase({
+            "supplier": "Delete Me",
+            "items": [{
+                "variation_id": self.variation.id,
+                "quantity": 1,
+                "unit_cost": "100.00",
+            }],
+        })
+
+        self.assertTrue(delete_purchase(purchase.id))
+        self.assertFalse(delete_purchase(purchase.id))
 
     def test_fee_rounding_never_creates_negative_allocations(self):
         purchase = create_purchase({

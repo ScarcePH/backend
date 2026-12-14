@@ -175,6 +175,79 @@ def create_purchase(data):
     return purchase
 
 
+def update_purchase(purchase_id, data):
+    purchase = get_purchase(purchase_id)
+    if purchase is None:
+        return None
+    if not isinstance(data, dict):
+        raise ValueError("Request body must be a JSON object")
+
+    raw_items = data.get("items")
+    if not isinstance(raw_items, list) or not raw_items:
+        raise ValueError("items must be a non-empty list")
+
+    supplier = data.get("supplier")
+    notes = data.get("notes")
+    if supplier is not None and (not isinstance(supplier, str) or len(supplier) > 255):
+        raise ValueError("supplier must be a string of at most 255 characters")
+    if notes is not None and (not isinstance(notes, str) or len(notes) > 5000):
+        raise ValueError("notes must be a string of at most 5000 characters")
+
+    raw_purchase_date = data.get("purchase_date")
+    try:
+        purchase_date = date.fromisoformat(raw_purchase_date)
+    except (TypeError, ValueError):
+        raise ValueError("purchase_date must use YYYY-MM-DD format")
+
+    lines = []
+    for index, raw_item in enumerate(raw_items):
+        if not isinstance(raw_item, dict):
+            raise ValueError(f"items[{index}] must be an object")
+        variation_id = _positive_integer(
+            raw_item.get("variation_id"),
+            f"items[{index}].variation_id",
+        )
+        quantity = _positive_integer(
+            raw_item.get("quantity"),
+            f"items[{index}].quantity",
+        )
+        unit_cost = _money(raw_item.get("unit_cost"), f"items[{index}].unit_cost")
+        variation = db.session.get(InventoryVariation, variation_id)
+        if variation is None:
+            raise ValueError(f"Inventory variation {variation_id} not found")
+        lines.append((variation, quantity, unit_cost))
+
+    purchase.supplier = supplier.strip() if isinstance(supplier, str) and supplier.strip() else None
+    purchase.purchase_date = purchase_date
+    purchase.shipping_fees = _money(data.get("shipping_fees", 0), "shipping_fees")
+    purchase.other_fees = _money(data.get("other_fees", 0), "other_fees")
+    purchase.notes = notes.strip() if isinstance(notes, str) and notes.strip() else None
+    purchase.items = []
+
+    for variation, quantity, unit_cost in lines:
+        purchase.items.append(PurchaseItem(
+            variation=variation,
+            inventory_name=variation.inventory.name,
+            condition=variation.condition,
+            size=variation.size,
+            quantity=quantity,
+            unit_cost=unit_cost,
+            listed_price=variation.price,
+        ))
+
+    db.session.commit()
+    return purchase
+
+
+def delete_purchase(purchase_id):
+    purchase = get_purchase(purchase_id)
+    if purchase is None:
+        return False
+    db.session.delete(purchase)
+    db.session.commit()
+    return True
+
+
 def list_purchases(start_date=None, end_date=None, limit=100, offset=0):
     query = Purchase.query.options(selectinload(Purchase.items))
     if start_date is not None:
