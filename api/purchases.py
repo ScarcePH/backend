@@ -2,7 +2,13 @@ from datetime import date
 
 from flask import Blueprint, jsonify, request
 
-from db.repository.purchase import create_purchase, get_purchase, list_purchases
+from db.repository.purchase import (
+    create_purchase,
+    delete_purchase,
+    get_purchase,
+    list_purchases,
+    update_purchase,
+)
 from middleware.auth_required import auth_required
 
 
@@ -59,3 +65,27 @@ def get_purchase_record(purchase_id):
     if purchase is None:
         return jsonify({"message": "Purchase record not found"}), 404
     return jsonify({"purchase": purchase.to_dict()}), 200
+
+
+@purchases_bp.route("/purchases/<int:purchase_id>", methods=["PUT"])
+@auth_required(allowed_roles=["super_admin"])
+def edit_purchase_record(purchase_id):
+    data = request.get_json(silent=True)
+    try:
+        purchase = update_purchase(purchase_id, data)
+    except ValueError as exc:
+        return jsonify({"message": str(exc)}), 400
+    if purchase is None:
+        return jsonify({"message": "Purchase record not found"}), 404
+    return jsonify({
+        "message": "Purchase record updated",
+        "purchase": purchase.to_dict(),
+    }), 200
+
+
+@purchases_bp.route("/purchases/<int:purchase_id>", methods=["DELETE"])
+@auth_required(allowed_roles=["super_admin"])
+def delete_purchase_record(purchase_id):
+    if not delete_purchase(purchase_id):
+        return jsonify({"message": "Purchase record not found"}), 404
+    return jsonify({"message": "Purchase record deleted"}), 200
